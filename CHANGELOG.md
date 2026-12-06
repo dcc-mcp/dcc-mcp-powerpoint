@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.5](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.4...v0.2.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* require dcc-mcp-core 0.22.2 for the shared registry ([#32](https://github.com/dcc-mcp/dcc-mcp-powerpoint/issues/32)) ([d948680](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/d9486803b9fc9868c3e1c97038b469a38ae24e94))
+
+
+### Documentation
+
+* clarify PowerPoint host acquisition ([610425f](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/610425f87b254f0f09fb67bf7fe990236094be9d))
+* refresh the generated DCC-MCP host matrix pointer ([b66f148](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/b66f148620f140886b71565a9c0f35173362e295))
+* refresh the generated DCC-MCP host matrix pointer ([2d4c580](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/2d4c58046f9825cdd6d13902258bc4a012487b14))
+* refresh the generated DCC-MCP host matrix pointer ([#28](https://github.com/dcc-mcp/dcc-mcp-powerpoint/issues/28)) ([9574dca](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/9574dcae03ee6e29f42987f409c5efb6d60e51b9))
+
 ## [0.2.4](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.3...v0.2.4) (2026-10-09)
 
 
