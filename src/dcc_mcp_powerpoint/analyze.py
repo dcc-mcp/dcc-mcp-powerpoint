@@ -21,7 +21,14 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 from pptx.util import Emu
 
-FONT_CANDIDATES = ("msyh.ttc", "msyh.ttf", "segoeui.ttf", "arial.ttf")
+FONT_CANDIDATES = ("msyh.ttc", "msyh.ttf", "segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")
+FONT_SEARCH_DIRS = (
+    "C:/Windows/Fonts",
+    "/usr/share/fonts/truetype/dejavu",
+    "/usr/share/fonts/truetype/liberation",
+    "/Library/Fonts",
+)
+DEFAULT_FONT_KEY = "__default__"  # PIL's bundled font; always available, no external files.
 MIN_CONTRAST_RATIO = 4.5  # WCAG AA for normal text
 SAFE_MARGIN_EMU = Emu(int(0.05 * 914400))  # 0.05in slide-bounds tolerance
 
@@ -182,7 +189,13 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
             if font_path is None:
                 return
             try:
-                font = ImageFont.truetype(font_path, round(size_pt * 4))  # 4x scale for precision
+                if font_path == DEFAULT_FONT_KEY:
+                    try:
+                        font = ImageFont.load_default(size=round(size_pt * 4))
+                    except TypeError:  # Pillow 10.0 lacks the size kwarg
+                        font = ImageFont.load_default()
+                else:
+                    font = ImageFont.truetype(font_path, round(size_pt * 4))  # 4x scale for precision
             except Exception:  # noqa: BLE001
                 return
             width_px = font.getlength(text)
@@ -253,12 +266,21 @@ def _contrast_ratio(a: RGBColor, b: RGBColor) -> float:
 
 
 def _resolve_fonts() -> dict[str, str]:
-    fonts_dir = Path("C:/Windows/Fonts")
+    """Map font keys to font files across platforms.
+
+    Falls back to a sentinel for PIL's bundled font so overflow measurement
+    still works on hosts without any of the named font files.
+    """
     resolved: dict[str, str] = {}
-    for candidate in FONT_CANDIDATES:
-        target = fonts_dir / candidate
-        if target.is_file():
-            resolved[candidate] = str(target)
+    for fonts_dir in FONT_SEARCH_DIRS:
+        directory = Path(fonts_dir)
+        for candidate in FONT_CANDIDATES:
+            if candidate in resolved:
+                continue
+            target = directory / candidate
+            if target.is_file():
+                resolved[candidate] = str(target)
+    resolved[DEFAULT_FONT_KEY] = DEFAULT_FONT_KEY
     return resolved
 
 
@@ -268,11 +290,11 @@ def _pick_font(text: str, size_pt: float, fonts: dict[str, str]) -> str | None:
         for key in ("msyh.ttc", "msyh.ttf"):
             if key in fonts:
                 return fonts[key]
-        return None
-    for key in ("segoeui.ttf", "arial.ttf"):
+        return None  # The bundled font lacks CJK glyphs; do not guess.
+    for key in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"):
         if key in fonts:
             return fonts[key]
-    return next(iter(fonts.values()), None)
+    return fonts.get(DEFAULT_FONT_KEY)
 
 
 def _emu_cm(emu: float) -> float:
