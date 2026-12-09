@@ -20,14 +20,15 @@ EXAMPLE_DECK = ROOT / "examples/output/draft-dcc-mcp-framework-intro.pptx"
 class _FakeFont:
     """Deterministic font metrics so tests do not depend on installed fonts."""
 
-    def __init__(self, char_width_px: float = 20.0, line_height_px: int = 72) -> None:
+    def __init__(self, char_width_px: float = 20.0, line_height_px: int = 72, space_width_px: float | None = None) -> None:
         self.char_width_px = char_width_px
         self.line_height_px = line_height_px
+        self.space_width_px = space_width_px if space_width_px is not None else char_width_px
 
     def getlength(self, text: str) -> float:
         if "→" in text:  # unsupported glyph, like the bitmap font on Pillow 10.0
             raise UnicodeEncodeError("latin-1", text, 0, 1, "unsupported glyph")
-        return len(text) * self.char_width_px
+        return sum(self.space_width_px if ch == " " else self.char_width_px for ch in text)
 
     def getmetrics(self) -> tuple[int, int]:
         return self.line_height_px, 0
@@ -46,6 +47,36 @@ def _build_single_run_deck(path: Path, text: str, width_in: float, height_in: fl
     run.text = text
     run.font.size = Pt(size_pt)
     prs.save(str(path))
+
+
+def _build_deck(
+    path: Path,
+    text_chunks: list[str],
+    width_in: float,
+    height_in: float,
+    *,
+    word_wrap: bool = True,
+) -> None:
+    """Build a single-shape deck with one run per chunk in a single paragraph.
+
+    ``word_wrap`` is set explicitly because python-pptx defaults new textboxes
+    to ``wrap="none"`` while the overflow logic treats wrapping as the norm.
+    """
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(width_in), Inches(height_in))
+    tf = box.text_frame
+    tf.word_wrap = word_wrap
+    para = tf.paragraphs[0]
+    for text in text_chunks:
+        run = para.add_run()
+        run.text = text
+        run.font.size = Pt(18)
+    prs.save(str(path))
+
+
+def _has_overflow(report: dict) -> bool:
+    return any("overflow" in i["message"] for i in report["issues"])
 
 
 def _default_font(fake: _FakeFont):
@@ -165,3 +196,88 @@ def test_no_font_tall_text_still_flags_overflow(tmp_path: Path) -> None:
         report = analyze_deck(deck)
     assert report["success"], report
     assert [i for i in report["issues"] if "overflow" in i["message"]], report
+
+
+def test_split_runs_on_one_line_do_not_double_height(tmp_path: Path) -> None:
+    """Two runs in one paragraph do not imply two lines (no false positive)."""
+    deck = tmp_path / "split_hi.pptx"
+    _build_deck(deck, ["H", "i"], 6, 0.42, word_wrap=True)
+    # Each glyph 20px(4x)=5pt, so "Hi"=10pt wide < 6in; height 72px(4x)=18pt.
+    # 0.42in usable height (~30pt after margins) fits one 18pt line but not two.
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", _default_font(_FakeFont(char_width_px=20, line_height_px=72))
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert not _has_overflow(report), report
+
+
+def test_no_wrap_reports_horizontal_overflow(tmp_path: Path) -> None:
+    """With wrapping disabled, an overlong line must be flagged even when tall."""
+    deck = tmp_path / "no_wrap.pptx"
+    # 10*5pt=50pt width > ~0.3in usable after margins; box is tall so only
+    # the horizontal-overflow branch can flag it.
+    _build_deck(deck, ["MMMMMMMMMM"], 0.5, 4, word_wrap=False)
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", _default_font(_FakeFont(char_width_px=20, line_height_px=72))
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert _has_overflow(report), report
+
+
+def test_word_breaks_count_three_lines(tmp_path: Path) -> None:
+    """Word packing must not lose unused line-end space (no false negative)."""
+    deck = tmp_path / "words.pptx"
+    # M=5pt, space=2.5pt. "MMMM MMMM MMMM" total=25pt; two words=12.5pt.
+    # Usable width 0.2in=14.4pt after margins -> two words don't fit -> 3 lines.
+    # 3 lines * 18pt = 54pt; box 0.6in=43.2pt after margins -> overflow.
+    _build_deck(deck, ["MMMM MMMM MMMM"], 0.25, 0.6, word_wrap=True)
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", _default_font(_FakeFont(char_width_px=20, line_height_px=72, space_width_px=10))
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert _has_overflow(report), report
+
+
+def test_pillow_10_bitmap_font_detects_overflow(tmp_path: Path) -> None:
+    """Pillow 10.0's unscalable bitmap font must still detect real overflow."""
+    from PIL import ImageFont as RealImageFont
+
+    bitmap = RealImageFont.load_default()  # fixed bitmap font, no getmetrics
+
+    def pillow10_load_default(**kwargs):
+        if "size" in kwargs:  # Pillow 10.0 does not accept size=
+            raise TypeError("unexpected keyword argument 'size'")
+        return bitmap
+
+    deck = tmp_path / "real_bitmap.pptx"
+    _build_deck(deck, ["MMMMMMMMMM"], 0.35, 4, word_wrap=False)
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", pillow10_load_default
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert _has_overflow(report), report
+
+
+def test_pillow_10_bitmap_font_small_text_no_false_positive(tmp_path: Path) -> None:
+    """The scaled bitmap font must not falsely flag text that fits."""
+    from PIL import ImageFont as RealImageFont
+
+    bitmap = RealImageFont.load_default()
+
+    def pillow10_load_default(**kwargs):
+        if "size" in kwargs:
+            raise TypeError("unexpected keyword argument 'size'")
+        return bitmap
+
+    deck = tmp_path / "real_bitmap_fit.pptx"
+    _build_deck(deck, ["Hi"], 6, 1, word_wrap=True)
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", pillow10_load_default
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert not _has_overflow(report), report

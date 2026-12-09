@@ -160,6 +160,86 @@ def _check_bounds(report: AnalyzeReport, shape, path: str, name: str, prs) -> No
         report.add("structure", path, "shape extends beyond the bottom slide edge", hint=f"reduce height or shift up by {_emu_cm(overflow_bottom):.1f}cm", shape_name=name)
 
 
+_BITMAP_FONT_BASE_PX = 11.0  # nominal glyph height of Pillow 10.0's fixed default font
+
+
+class _ScaledBitmapFont:
+    """Expose point-scaled metrics for Pillow 10.0's fixed bitmap default font.
+
+    That font has no ``getmetrics()`` and a fixed glyph size, so raw pixel
+    measurements do not scale with the requested point size. This adapter
+    reports ``getlength()``/``getmetrics()`` in the same 4x-pixel space a
+    scalable font loaded at ``4 * size_pt`` would, so overflow detection keeps
+    working on the minimum supported Pillow version without any system font.
+    """
+
+    def __init__(self, font, target_px: int) -> None:
+        self._font = font
+        base_px = self._glyph_px()
+        self._scale = target_px / base_px
+
+    def _glyph_px(self) -> float:
+        try:
+            bbox = self._font.getbbox("Hg")
+            return (bbox[3] - bbox[1]) or _BITMAP_FONT_BASE_PX
+        except Exception:  # noqa: BLE001 — fall back to the nominal bitmap height
+            return _BITMAP_FONT_BASE_PX
+
+    def getlength(self, text: str) -> float:
+        return self._font.getlength(text) * self._scale
+
+    def getmetrics(self) -> tuple[int, int]:
+        return (round(self._glyph_px() * self._scale), 0)
+
+
+def _load_font(image_font, font_path: str, size_pt: float):
+    """Load a font with ``getlength``/``getmetrics`` at 4x point scale.
+
+    Uses a size-aware adapter on Pillow 10.0, whose ``load_default()`` accepts
+    no ``size`` argument and returns an unscalable bitmap font.
+    """
+    target_px = round(size_pt * 4)
+    if font_path == DEFAULT_FONT_KEY:
+        try:
+            font = image_font.load_default(size=target_px)  # Pillow >= 10.1
+        except TypeError:
+            return _ScaledBitmapFont(image_font.load_default(), target_px)  # Pillow 10.0
+    else:
+        font = image_font.truetype(font_path, target_px)
+    if not hasattr(font, "getmetrics"):
+        return _ScaledBitmapFont(font, target_px)
+    return font
+
+
+def _count_lines(text: str, font, usable_width_emu: float) -> int:
+    """Count rendered lines at permitted word breaks, not by dividing width.
+
+    Greedy word packing preserves the unused space at the end of each line, so
+    "MMMM MMMM MMMM" that cannot fit two words per line counts three lines.
+    An overlong single word wraps at character granularity.
+    """
+    words = text.split()
+    if not words:
+        return 1
+    lines = 1
+    current = 0.0
+    space_px = font.getlength(" ")
+    space_emu = space_px / 4.0 * 12700.0
+    for word in words:
+        word_emu = font.getlength(word) / 4.0 * 12700.0
+        if word_emu > usable_width_emu:
+            lines += math.ceil(word_emu / usable_width_emu) - 1
+            current = 0.0
+            continue
+        separator = space_emu if current > 0 else 0.0
+        if current > 0 and current + separator + word_emu > usable_width_emu:
+            lines += 1
+            current = word_emu
+        else:
+            current += separator + word_emu
+    return lines
+
+
 def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: dict[str, str]) -> None:
     if not fonts or shape.width is None or shape.height is None:
         return
@@ -175,12 +255,18 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
     usable_height = shape.height - margin_t - margin_b
     if usable_width <= 0 or usable_height <= 0:
         return
+    word_wrap = tf.word_wrap is not False  # None/True inherit wrapping
     needed_emu = 0.0
+    horizontal_overflow = False
     worst_line = ""
     from PIL import ImageFont
 
     for para in tf.paragraphs:
         runs = para.runs or [para]
+        parts: list[str] = []
+        max_line_height_emu = 0.0
+        layout_font = None
+        max_size_pt = 0.0
         for run in runs:
             text = run.text
             if not text.strip():
@@ -188,29 +274,33 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
             size_pt = run.font.size.pt if run.font.size else 18.0
             font_path = _pick_font(text, size_pt, fonts)
             if font_path is None:
-                return
+                return  # undecidable (e.g. CJK without a CJK font) — never guess
+            font = _load_font(ImageFont, font_path, size_pt)
             try:
-                if font_path == DEFAULT_FONT_KEY:
-                    # only Pillow >= 10.1 has a scalable default font; the
-                    # fixed bitmap font on 10.0 cannot be measured reliably
-                    font = ImageFont.load_default(size=round(size_pt * 4))
-                else:
-                    font = ImageFont.truetype(font_path, round(size_pt * 4))  # 4x scale for precision
-            except Exception:  # noqa: BLE001
-                # undecidable measurement (e.g. unscalable bitmap font) — skip
-                return
-            try:
-                width_px = font.getlength(text)
                 ascent, descent = font.getmetrics()
-            except Exception:  # noqa: BLE001, S112 — unsupported glyph (e.g. arrow on bitmap font)
-                continue  # skip this undecidable run; keep the rest of the report
-            width_emu = width_px / 4.0 * 12700.0  # px(4x) -> pt -> EMU
+                width_emu = font.getlength(text) / 4.0 * 12700.0  # px(4x) -> pt -> EMU
+            except Exception:  # noqa: BLE001, S112 — unsupported glyph / unmeasurable run
+                continue  # skip only this run; keep the rest of the report
+            max_line_height_emu = max(max_line_height_emu, (ascent + descent) / 4.0 * 12700.0)
+            if size_pt > max_size_pt:
+                max_size_pt = size_pt
+                layout_font = font
+            parts.append(text)
             if width_emu > usable_width:
                 worst_line = text
-            line_height_emu = (ascent + descent) / 4.0 * 12700.0
-            lines = max(1, math.ceil(width_emu / usable_width))  # estimate wrapping
-            needed_emu += line_height_emu * lines
-    if needed_emu > usable_height:
+        if layout_font is None:
+            continue
+        combined = "".join(parts)  # lay runs out together within the paragraph
+        if word_wrap:
+            lines = _count_lines(combined, layout_font, usable_width)
+        else:
+            full_width = layout_font.getlength(combined) / 4.0 * 12700.0
+            lines = 1
+            if full_width > usable_width:  # no wrap: overflow is horizontal
+                horizontal_overflow = True
+                worst_line = worst_line or combined[:20]
+        needed_emu += max_line_height_emu * lines
+    if needed_emu > usable_height or horizontal_overflow:
         overflow_cm = _emu_cm(needed_emu - usable_height)
         hint = f"suggest.height=+{overflow_cm:.1f}cm" if overflow_cm >= 0.05 else "shrink font or trim text"
         report.add(
