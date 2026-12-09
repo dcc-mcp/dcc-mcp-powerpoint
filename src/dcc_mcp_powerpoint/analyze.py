@@ -211,27 +211,66 @@ def _load_font(image_font, font_path: str, size_pt: float):
     return font
 
 
-def _count_lines(text: str, font, usable_width_emu: float) -> int:
+def _count_lines(segments: list[tuple[str, Any]], usable_width_emu: float) -> int:
     """Count rendered lines at permitted word breaks, not by dividing width.
 
-    Greedy word packing preserves the unused space at the end of each line, so
+    ``segments`` holds one ``(text, font)`` pair per run, so every character is
+    measured with its own run's font and mixed point sizes stay accurate.
+    Greedy word packing preserves the unused space at each line end, so
     "MMMM MMMM MMMM" that cannot fit two words per line counts three lines.
-    An overlong single word wraps at character granularity.
+    An overlong word wraps at character granularity after its leading fragment
+    consumes the current line's remaining space.
     """
-    words = text.split()
+    char_widths: list[float] = []
+    is_space: list[bool] = []
+    for text, font in segments:
+        for ch in text:
+            char_widths.append(font.getlength(ch) / 4.0 * 12700.0)
+            is_space.append(ch.isspace())
+    if not char_widths:
+        return 1
+
+    # Word ranges and the whitespace gap preceding each (str.split semantics).
+    words: list[tuple[int, int]] = []
+    gaps: list[float] = []
+    i = 0
+    total = len(char_widths)
+    pending_space = 0.0
+    while i < total:
+        while i < total and is_space[i]:
+            pending_space += char_widths[i]
+            i += 1
+        start = i
+        while i < total and not is_space[i]:
+            i += 1
+        if i > start:
+            words.append((start, i))
+            gaps.append(pending_space)
+            pending_space = 0.0
     if not words:
         return 1
+
+    def word_width(start: int, end: int) -> float:
+        return sum(char_widths[start:end])
+
     lines = 1
     current = 0.0
-    space_px = font.getlength(" ")
-    space_emu = space_px / 4.0 * 12700.0
-    for word in words:
-        word_emu = font.getlength(word) / 4.0 * 12700.0
+    for (start, end), gap in zip(words, gaps):
+        word_emu = word_width(start, end)
         if word_emu > usable_width_emu:
-            lines += math.ceil(word_emu / usable_width_emu) - 1
-            current = 0.0
+            available = usable_width_emu - current - gap
+            if current > 0 and available > 0:
+                lines += 1  # leading fragment fills the occupied line
+                remaining = word_emu - available
+            else:
+                if current > 0:
+                    lines += 1  # no room for the gap: break to a fresh line
+                remaining = word_emu
+            if remaining > 0:
+                lines += max(0, math.ceil(remaining / usable_width_emu) - 1)
+            current = remaining % usable_width_emu if remaining > 0 else 0.0
             continue
-        separator = space_emu if current > 0 else 0.0
+        separator = gap if current > 0 else 0.0
         if current > 0 and current + separator + word_emu > usable_width_emu:
             lines += 1
             current = word_emu
@@ -263,10 +302,8 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
 
     for para in tf.paragraphs:
         runs = para.runs or [para]
-        parts: list[str] = []
+        segments: list[tuple[str, Any]] = []  # (text, run-specific font)
         max_line_height_emu = 0.0
-        layout_font = None
-        max_size_pt = 0.0
         for run in runs:
             text = run.text
             if not text.strip():
@@ -275,30 +312,29 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
             font_path = _pick_font(text, size_pt, fonts)
             if font_path is None:
                 return  # undecidable (e.g. CJK without a CJK font) — never guess
-            font = _load_font(ImageFont, font_path, size_pt)
             try:
+                # Loading can fail for a discovered-but-unreadable/corrupt
+                # font file; that is an undecidable run, not a report abort.
+                font = _load_font(ImageFont, font_path, size_pt)
                 ascent, descent = font.getmetrics()
                 width_emu = font.getlength(text) / 4.0 * 12700.0  # px(4x) -> pt -> EMU
-            except Exception:  # noqa: BLE001, S112 — unsupported glyph / unmeasurable run
+            except Exception:  # noqa: BLE001, S112 — unreadable font / unsupported glyph
                 continue  # skip only this run; keep the rest of the report
             max_line_height_emu = max(max_line_height_emu, (ascent + descent) / 4.0 * 12700.0)
-            if size_pt > max_size_pt:
-                max_size_pt = size_pt
-                layout_font = font
-            parts.append(text)
+            segments.append((text, font))
             if width_emu > usable_width:
                 worst_line = text
-        if layout_font is None:
+        if not segments:
             continue
-        combined = "".join(parts)  # lay runs out together within the paragraph
         if word_wrap:
-            lines = _count_lines(combined, layout_font, usable_width)
+            lines = _count_lines(segments, usable_width)
         else:
-            full_width = layout_font.getlength(combined) / 4.0 * 12700.0
+            full_width = sum(font.getlength(text) for text, font in segments) / 4.0 * 12700.0
             lines = 1
             if full_width > usable_width:  # no wrap: overflow is horizontal
                 horizontal_overflow = True
-                worst_line = worst_line or combined[:20]
+                worst_line = worst_line or "".join(text for text, _ in segments)[:20]
+        # One rendered line counts its height once, using the tallest run.
         needed_emu += max_line_height_emu * lines
     if needed_emu > usable_height or horizontal_overflow:
         overflow_cm = _emu_cm(needed_emu - usable_height)

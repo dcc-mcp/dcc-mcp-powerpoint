@@ -86,6 +86,28 @@ def _default_font(fake: _FakeFont):
     return factory
 
 
+def _build_mixed_size_deck(path: Path) -> None:
+    """One paragraph with a 36pt run followed by a 12pt run."""
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    # usable width 1.25in=90pt after margins; usable height 0.32in=23pt.
+    box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(1.45), Inches(0.42))
+    tf = box.text_frame
+    tf.word_wrap = True
+    for text, size_pt in (("WWWW", 36), ("iiiiiiii", 12)):
+        run = tf.paragraphs[0].add_run()
+        run.text = text
+        run.font.size = Pt(size_pt)
+    prs.save(str(path))
+
+
+def _size_aware_font(**kwargs):
+    """36pt requests (>=100px at 4x) get wide/tall metrics; 12pt get narrow."""
+    if kwargs.get("size", 0) >= 100:
+        return _FakeFont(char_width_px=40, line_height_px=72)  # 10pt glyph, 18pt line
+    return _FakeFont(char_width_px=10, line_height_px=24)  # 2.5pt glyph
+
+
 def _build_defect_deck(path: Path) -> None:
     from PIL import Image
 
@@ -281,3 +303,67 @@ def test_pillow_10_bitmap_font_small_text_no_false_positive(tmp_path: Path) -> N
         report = analyze_deck(deck)
     assert report["success"], report
     assert not _has_overflow(report), report
+
+
+def test_unreadable_font_file_does_not_abort_report(tmp_path: Path) -> None:
+    """A discovered but corrupt/unreadable font must skip that run, not abort."""
+    deck = tmp_path / "corrupt_font.pptx"
+    _build_single_run_deck(deck, "Hello world", 6, 1, 18)
+
+    fonts = {"arial.ttf": "/unreadable/font.ttf", analyze.DEFAULT_FONT_KEY: analyze.DEFAULT_FONT_KEY}
+
+    def broken_truetype(path, size):
+        raise OSError("cannot open resource")
+
+    with patch.object(analyze, "_resolve_fonts", lambda: fonts), patch.object(
+        _ImageFont, "truetype", broken_truetype
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report  # honesty contract: undecidable run, no crash
+    assert not _has_overflow(report), report
+
+
+def test_unreadable_font_keeps_other_measurable_runs(tmp_path: Path) -> None:
+    """A corrupt-font run is skipped but a sibling measurable run is still checked."""
+    deck = tmp_path / "corrupt_font_mixed.pptx"
+    _build_mixed_size_deck(deck)  # two runs, both would resolve to arial.ttf
+    fonts = {"arial.ttf": "/unreadable/font.ttf", analyze.DEFAULT_FONT_KEY: analyze.DEFAULT_FONT_KEY}
+    calls = []
+
+    def broken_truetype(path, size):
+        calls.append((path, size))
+        if len(calls) == 1:  # only the first run's font file is unreadable
+            raise OSError("cannot open resource")
+        return _FakeFont(char_width_px=40, line_height_px=72)
+
+    with patch.object(analyze, "_resolve_fonts", lambda: fonts), patch.object(
+        _ImageFont, "truetype", broken_truetype
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert len(calls) == 2  # both runs attempted; one skipped, one measured
+
+
+def test_mixed_font_sizes_do_not_false_positive(tmp_path: Path) -> None:
+    """A wide 36pt run + narrow 12pt run must use each run's own font width.
+
+    Measuring all text with the largest run's font would read "WWWWiiiiiiii"
+    as 8 wide glyphs (two 90pt lines) when it really fits one 50pt line.
+    """
+    deck = tmp_path / "mixed_sizes.pptx"
+    _build_mixed_size_deck(deck)
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", _size_aware_font
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert not _has_overflow(report), report
+
+
+def test_overlong_word_after_leading_word_counts_three_lines() -> None:
+    """An overlong word must consume the current line, not discard it."""
+    # usable width 25pt: M=5pt, word of 10 M=50pt needs 2 lines on its own,
+    # but after "M " it starts on the current line -> 3 total.
+    font = _FakeFont(char_width_px=20, line_height_px=72)  # 5pt per glyph
+    assert analyze._count_lines([("M ", font), ("MMMMMMMMMM", font)], 25 * 12700) == 3
+    assert analyze._count_lines([("MMMMMMMMMM", font)], 25 * 12700) == 2
