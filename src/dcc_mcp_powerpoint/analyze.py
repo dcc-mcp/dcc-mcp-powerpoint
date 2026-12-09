@@ -11,6 +11,7 @@ missing font files) reports nothing for that item — never a false positive.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -190,19 +191,25 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
                 return
             try:
                 if font_path == DEFAULT_FONT_KEY:
-                    try:
-                        font = ImageFont.load_default(size=round(size_pt * 4))
-                    except TypeError:  # Pillow 10.0 lacks the size kwarg
-                        font = ImageFont.load_default()
+                    # only Pillow >= 10.1 has a scalable default font; the
+                    # fixed bitmap font on 10.0 cannot be measured reliably
+                    font = ImageFont.load_default(size=round(size_pt * 4))
                 else:
                     font = ImageFont.truetype(font_path, round(size_pt * 4))  # 4x scale for precision
             except Exception:  # noqa: BLE001
+                # undecidable measurement (e.g. unscalable bitmap font) — skip
                 return
-            width_px = font.getlength(text)
+            try:
+                width_px = font.getlength(text)
+                ascent, descent = font.getmetrics()
+            except Exception:  # noqa: BLE001, S112 — unsupported glyph (e.g. arrow on bitmap font)
+                continue  # skip this undecidable run; keep the rest of the report
             width_emu = width_px / 4.0 * 12700.0  # px(4x) -> pt -> EMU
             if width_emu > usable_width:
                 worst_line = text
-            needed_emu += max(width_emu, 0.0) * 1.22  # line height factor
+            line_height_emu = (ascent + descent) / 4.0 * 12700.0
+            lines = max(1, math.ceil(width_emu / usable_width))  # estimate wrapping
+            needed_emu += line_height_emu * lines
     if needed_emu > usable_height:
         overflow_cm = _emu_cm(needed_emu - usable_height)
         hint = f"suggest.height=+{overflow_cm:.1f}cm" if overflow_cm >= 0.05 else "shrink font or trim text"
