@@ -258,26 +258,18 @@ def _count_lines(segments: list[tuple[str, Any]], usable_width_emu: float) -> in
         word_emu = word_width(start, end)
         if word_emu > usable_width_emu:
             # Pack the overlong word character by character with each character's
-            # own measured width. Dividing total width by the usable width cannot
-            # model word-break packing: "MMMM" at 6pt in a 10pt line fits one
-            # character per line (4 lines), but width/10 rounds down to 3.
-            available = usable_width_emu - current - gap
-            if current > 0:
-                if available > 0:
-                    cap = available  # leading fragment fills the occupied line
-                else:
-                    lines += 1  # no room for the gap: break to a fresh line
-                    cap = usable_width_emu
-            else:
-                cap = usable_width_emu
-            used = 0.0
+            # own measured width. Track the *line's* fill (previous words plus the
+            # separator gap), not just this word's progress: the first glyph must
+            # also be checked against the remaining capacity. Using the word's
+            # own progress as the "line occupied" signal places that first glyph
+            # into a nearly-full line and undercounts lines.
+            line_used = current + (gap if current > 0 else 0.0)
             for ch_width in char_widths[start:end]:
-                if used > 0 and used + ch_width > cap:
+                if line_used > 0 and line_used + ch_width > usable_width_emu:
                     lines += 1
-                    used = 0.0
-                    cap = usable_width_emu
-                used += ch_width
-            current = used
+                    line_used = 0.0
+                line_used += ch_width
+            current = line_used
             continue
         separator = gap if current > 0 else 0.0
         if current > 0 and current + separator + word_emu > usable_width_emu:

@@ -379,6 +379,20 @@ def test_overlong_word_packs_characters_not_width_division() -> None:
     assert analyze._count_lines([("MMMM", font)], 10 * 12700) == 4
 
 
+def test_overlong_word_after_occupied_line_checks_first_glyph() -> None:
+    """The first glyph of an overlong word must fit the line's remaining space.
+
+    A line already holding 8pt text plus a 1pt gap has only 1pt left. A 6pt
+    first glyph cannot fit there and must wrap; using the word's own progress
+    as the occupancy signal wrongly placed it and reported 2 lines instead of 3.
+    """
+    wide = _FakeFont(char_width_px=32)  # 8pt glyph
+    gap = _FakeFont(char_width_px=4)  # 1pt space
+    mid = _FakeFont(char_width_px=24)  # 6pt glyph
+    segments = [("A", wide), (" ", gap), ("BB", mid)]  # 8pt + 1pt + 6pt+6pt
+    assert analyze._count_lines(segments, 10 * 12700) == 3
+
+
 def test_overlong_word_overflow_not_missed_end_to_end(tmp_path: Path) -> None:
     """The width-division undercount must not hide real vertical overflow.
 
