@@ -367,3 +367,42 @@ def test_overlong_word_after_leading_word_counts_three_lines() -> None:
     font = _FakeFont(char_width_px=20, line_height_px=72)  # 5pt per glyph
     assert analyze._count_lines([("M ", font), ("MMMMMMMMMM", font)], 25 * 12700) == 3
     assert analyze._count_lines([("MMMMMMMMMM", font)], 25 * 12700) == 2
+
+
+def test_overlong_word_packs_characters_not_width_division() -> None:
+    """Character packing, not width/line-width division, decides wrapped lines.
+
+    Each M is 6pt (24px at 4x) and the usable width is 10pt, so only one glyph
+    fits per line: "MMMM" needs 4 lines. Dividing 24pt by 10pt rounds down to 3.
+    """
+    font = _FakeFont(char_width_px=24, line_height_px=72)  # 6pt glyph, 18pt line
+    assert analyze._count_lines([("MMMM", font)], 10 * 12700) == 4
+
+
+def test_overlong_word_overflow_not_missed_end_to_end(tmp_path: Path) -> None:
+    """The width-division undercount must not hide real vertical overflow.
+
+    "MMMM" wraps to 4 lines * 18pt = 72pt, above a 60pt usable height; the old
+    division estimate returned 3 lines (54pt) and missed the overflow.
+    """
+    from pptx.util import Emu
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    # usable width 10pt = 127000 EMU; L/R margins add 2*91440 EMU.
+    # usable height 60pt = 762000 EMU; T/B margins add 2*45720 EMU.
+    box = slide.shapes.add_textbox(Inches(1), Inches(1), Emu(309880), Emu(853440))
+    tf = box.text_frame
+    tf.word_wrap = True
+    run = tf.paragraphs[0].add_run()
+    run.text = "MMMM"
+    deck = tmp_path / "overlong_wrap.pptx"
+    prs.save(str(deck))
+    # 6pt glyph (24px at 4x), 18pt line (72px at 4x)
+    font = _FakeFont(char_width_px=24, line_height_px=72)
+    with patch.object(analyze, "_resolve_fonts", _no_fonts), patch.object(
+        _ImageFont, "load_default", _default_font(font)
+    ):
+        report = analyze_deck(deck)
+    assert report["success"], report
+    assert _has_overflow(report), report

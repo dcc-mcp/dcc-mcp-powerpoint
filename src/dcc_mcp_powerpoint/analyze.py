@@ -11,7 +11,6 @@ missing font files) reports nothing for that item — never a false positive.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -258,17 +257,27 @@ def _count_lines(segments: list[tuple[str, Any]], usable_width_emu: float) -> in
     for (start, end), gap in zip(words, gaps):
         word_emu = word_width(start, end)
         if word_emu > usable_width_emu:
+            # Pack the overlong word character by character with each character's
+            # own measured width. Dividing total width by the usable width cannot
+            # model word-break packing: "MMMM" at 6pt in a 10pt line fits one
+            # character per line (4 lines), but width/10 rounds down to 3.
             available = usable_width_emu - current - gap
-            if current > 0 and available > 0:
-                lines += 1  # leading fragment fills the occupied line
-                remaining = word_emu - available
-            else:
-                if current > 0:
+            if current > 0:
+                if available > 0:
+                    cap = available  # leading fragment fills the occupied line
+                else:
                     lines += 1  # no room for the gap: break to a fresh line
-                remaining = word_emu
-            if remaining > 0:
-                lines += max(0, math.ceil(remaining / usable_width_emu) - 1)
-            current = remaining % usable_width_emu if remaining > 0 else 0.0
+                    cap = usable_width_emu
+            else:
+                cap = usable_width_emu
+            used = 0.0
+            for ch_width in char_widths[start:end]:
+                if used > 0 and used + ch_width > cap:
+                    lines += 1
+                    used = 0.0
+                    cap = usable_width_emu
+                used += ch_width
+            current = used
             continue
         separator = gap if current > 0 else 0.0
         if current > 0 and current + separator + word_emu > usable_width_emu:
