@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.6](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.5...v0.2.6) (2026-12-10)
+
+
+### Bug Fixes
+
+* **analyze:** check first glyph against occupied line capacity ([8183972](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/8183972bdb5f2bda13d56e6ac00e044098aa1777))
+* **analyze:** correct overflow layout estimation and Pillow 10 font scaling ([b4cb6c7](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/b4cb6c7c8749143dce6ff952274439ecff93a690))
+* **analyze:** harden overflow estimation for mixed sizes and bad fonts ([0911e4b](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/0911e4b134f28ad6e72b941b58d85d4655326e52))
+* **analyze:** make font fallback robust without system fonts ([b4de4bb](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/b4de4bb0f87ca3312b10b9627609f162e4c7f3c0))
+* **analyze:** pack overlong words per character instead of dividing width ([d0e1409](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/d0e1409b726082247772a2f523e3dd2153f54292))
+
 ## [0.2.5](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.4...v0.2.5) (2026-12-05)
 
 
