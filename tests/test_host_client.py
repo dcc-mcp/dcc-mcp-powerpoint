@@ -64,10 +64,22 @@ def test_skill_script_invocation_detection(tmp_path: Path) -> None:
 
 def test_rpc_round_trip_against_fake_host(monkeypatch, tmp_path: Path) -> None:
     """Envelope contract: request JSON in, response parsed out."""
-    fake = tmp_path / "host.cmd"
-    response = '{"jsonrpc":"2.0","id":"req","result":{"app":"powerpoint","protocol_version":"office-rpc/1"}}'
-    fake.write_text("@echo off" + _NL + "set /p REQ=" + _NL + "echo " + response + _NL, encoding="utf-8")
-    monkeypatch.setenv("DCC_OFFICE_HOST", str(fake))
+    _patch_host(monkeypatch, tmp_path)
+
+    class _Proc:
+        returncode = 0
+
+    def _run(argv, stdin, stdout, stderr, timeout, check, creationflags):
+        del argv, stdin, stderr, timeout, check
+        response = {
+            "jsonrpc": "2.0",
+            "id": "req",
+            "result": {"app": "powerpoint", "protocol_version": "office-rpc/1"},
+        }
+        stdout.write(json.dumps(response) + _NL)
+        return _Proc()
+
+    monkeypatch.setattr("dcc_mcp_powerpoint.host_client.subprocess.run", _run)
     result = ping()
     assert result["success"] is True
     assert result["backend"] == "office_host"
@@ -100,9 +112,16 @@ def test_rpc_selects_response_from_host_notifications(monkeypatch, tmp_path: Pat
 
 
 def test_rpc_surfaces_host_errors(monkeypatch, tmp_path: Path) -> None:
-    fake = tmp_path / "host.cmd"
-    fake.write_text("@echo off" + _NL + "exit /b 3" + _NL, encoding="utf-8")
-    monkeypatch.setenv("DCC_OFFICE_HOST", str(fake))
+    _patch_host(monkeypatch, tmp_path)
+
+    class _Proc:
+        returncode = 3
+
+    def _run(argv, stdin, stdout, stderr, timeout, check, creationflags):
+        del argv, stdin, stdout, stderr, timeout, check
+        return _Proc()
+
+    monkeypatch.setattr("dcc_mcp_powerpoint.host_client.subprocess.run", _run)
     result = rpc("office.command.execute", {"capability": "deck.compile"})
     assert result["success"] is False
     assert "host exited non-zero" in result["reason"]

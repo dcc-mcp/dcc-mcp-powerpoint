@@ -55,3 +55,4 @@ packages = ["src/dcc_mcp_powerpoint"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", "."]

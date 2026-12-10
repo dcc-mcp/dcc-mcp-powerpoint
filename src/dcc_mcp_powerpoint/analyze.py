@@ -21,7 +21,14 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 from pptx.util import Emu
 
-FONT_CANDIDATES = ("msyh.ttc", "msyh.ttf", "segoeui.ttf", "arial.ttf")
+FONT_CANDIDATES = ("msyh.ttc", "msyh.ttf", "segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")
+FONT_SEARCH_DIRS = (
+    "C:/Windows/Fonts",
+    "/usr/share/fonts/truetype/dejavu",
+    "/usr/share/fonts/truetype/liberation",
+    "/Library/Fonts",
+)
+DEFAULT_FONT_KEY = "__default__"  # PIL's bundled font; always available, no external files.
 MIN_CONTRAST_RATIO = 4.5  # WCAG AA for normal text
 SAFE_MARGIN_EMU = Emu(int(0.05 * 914400))  # 0.05in slide-bounds tolerance
 
@@ -152,6 +159,127 @@ def _check_bounds(report: AnalyzeReport, shape, path: str, name: str, prs) -> No
         report.add("structure", path, "shape extends beyond the bottom slide edge", hint=f"reduce height or shift up by {_emu_cm(overflow_bottom):.1f}cm", shape_name=name)
 
 
+_BITMAP_FONT_BASE_PX = 11.0  # nominal glyph height of Pillow 10.0's fixed default font
+
+
+class _ScaledBitmapFont:
+    """Expose point-scaled metrics for Pillow 10.0's fixed bitmap default font.
+
+    That font has no ``getmetrics()`` and a fixed glyph size, so raw pixel
+    measurements do not scale with the requested point size. This adapter
+    reports ``getlength()``/``getmetrics()`` in the same 4x-pixel space a
+    scalable font loaded at ``4 * size_pt`` would, so overflow detection keeps
+    working on the minimum supported Pillow version without any system font.
+    """
+
+    def __init__(self, font, target_px: int) -> None:
+        self._font = font
+        base_px = self._glyph_px()
+        self._scale = target_px / base_px
+
+    def _glyph_px(self) -> float:
+        try:
+            bbox = self._font.getbbox("Hg")
+            return (bbox[3] - bbox[1]) or _BITMAP_FONT_BASE_PX
+        except Exception:  # noqa: BLE001 — fall back to the nominal bitmap height
+            return _BITMAP_FONT_BASE_PX
+
+    def getlength(self, text: str) -> float:
+        return self._font.getlength(text) * self._scale
+
+    def getmetrics(self) -> tuple[int, int]:
+        return (round(self._glyph_px() * self._scale), 0)
+
+
+def _load_font(image_font, font_path: str, size_pt: float):
+    """Load a font with ``getlength``/``getmetrics`` at 4x point scale.
+
+    Uses a size-aware adapter on Pillow 10.0, whose ``load_default()`` accepts
+    no ``size`` argument and returns an unscalable bitmap font.
+    """
+    target_px = round(size_pt * 4)
+    if font_path == DEFAULT_FONT_KEY:
+        try:
+            font = image_font.load_default(size=target_px)  # Pillow >= 10.1
+        except TypeError:
+            return _ScaledBitmapFont(image_font.load_default(), target_px)  # Pillow 10.0
+    else:
+        font = image_font.truetype(font_path, target_px)
+    if not hasattr(font, "getmetrics"):
+        return _ScaledBitmapFont(font, target_px)
+    return font
+
+
+def _count_lines(segments: list[tuple[str, Any]], usable_width_emu: float) -> int:
+    """Count rendered lines at permitted word breaks, not by dividing width.
+
+    ``segments`` holds one ``(text, font)`` pair per run, so every character is
+    measured with its own run's font and mixed point sizes stay accurate.
+    Greedy word packing preserves the unused space at each line end, so
+    "MMMM MMMM MMMM" that cannot fit two words per line counts three lines.
+    An overlong word wraps at character granularity after its leading fragment
+    consumes the current line's remaining space.
+    """
+    char_widths: list[float] = []
+    is_space: list[bool] = []
+    for text, font in segments:
+        for ch in text:
+            char_widths.append(font.getlength(ch) / 4.0 * 12700.0)
+            is_space.append(ch.isspace())
+    if not char_widths:
+        return 1
+
+    # Word ranges and the whitespace gap preceding each (str.split semantics).
+    words: list[tuple[int, int]] = []
+    gaps: list[float] = []
+    i = 0
+    total = len(char_widths)
+    pending_space = 0.0
+    while i < total:
+        while i < total and is_space[i]:
+            pending_space += char_widths[i]
+            i += 1
+        start = i
+        while i < total and not is_space[i]:
+            i += 1
+        if i > start:
+            words.append((start, i))
+            gaps.append(pending_space)
+            pending_space = 0.0
+    if not words:
+        return 1
+
+    def word_width(start: int, end: int) -> float:
+        return sum(char_widths[start:end])
+
+    lines = 1
+    current = 0.0
+    for (start, end), gap in zip(words, gaps):
+        word_emu = word_width(start, end)
+        if word_emu > usable_width_emu:
+            # Pack the overlong word character by character with each character's
+            # own measured width. Track the *line's* fill (previous words plus the
+            # separator gap), not just this word's progress: the first glyph must
+            # also be checked against the remaining capacity. Using the word's
+            # own progress as the "line occupied" signal places that first glyph
+            # into a nearly-full line and undercounts lines.
+            line_used = current + (gap if current > 0 else 0.0)
+            for ch_width in char_widths[start:end]:
+                if line_used > 0 and line_used + ch_width > usable_width_emu:
+                    lines += 1
+                    line_used = 0.0
+                line_used += ch_width
+            current = line_used
+            continue
+        separator = gap if current > 0 else 0.0
+        if current > 0 and current + separator + word_emu > usable_width_emu:
+            lines += 1
+            current = word_emu
+        else:
+            current += separator + word_emu
+    return lines
+
+
 def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: dict[str, str]) -> None:
     if not fonts or shape.width is None or shape.height is None:
         return
@@ -167,12 +295,16 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
     usable_height = shape.height - margin_t - margin_b
     if usable_width <= 0 or usable_height <= 0:
         return
+    word_wrap = tf.word_wrap is not False  # None/True inherit wrapping
     needed_emu = 0.0
+    horizontal_overflow = False
     worst_line = ""
     from PIL import ImageFont
 
     for para in tf.paragraphs:
         runs = para.runs or [para]
+        segments: list[tuple[str, Any]] = []  # (text, run-specific font)
+        max_line_height_emu = 0.0
         for run in runs:
             text = run.text
             if not text.strip():
@@ -180,17 +312,32 @@ def _check_overflow(report: AnalyzeReport, shape, path: str, name: str, fonts: d
             size_pt = run.font.size.pt if run.font.size else 18.0
             font_path = _pick_font(text, size_pt, fonts)
             if font_path is None:
-                return
+                return  # undecidable (e.g. CJK without a CJK font) — never guess
             try:
-                font = ImageFont.truetype(font_path, round(size_pt * 4))  # 4x scale for precision
-            except Exception:  # noqa: BLE001
-                return
-            width_px = font.getlength(text)
-            width_emu = width_px / 4.0 * 12700.0  # px(4x) -> pt -> EMU
+                # Loading can fail for a discovered-but-unreadable/corrupt
+                # font file; that is an undecidable run, not a report abort.
+                font = _load_font(ImageFont, font_path, size_pt)
+                ascent, descent = font.getmetrics()
+                width_emu = font.getlength(text) / 4.0 * 12700.0  # px(4x) -> pt -> EMU
+            except Exception:  # noqa: BLE001, S112 — unreadable font / unsupported glyph
+                continue  # skip only this run; keep the rest of the report
+            max_line_height_emu = max(max_line_height_emu, (ascent + descent) / 4.0 * 12700.0)
+            segments.append((text, font))
             if width_emu > usable_width:
                 worst_line = text
-            needed_emu += max(width_emu, 0.0) * 1.22  # line height factor
-    if needed_emu > usable_height:
+        if not segments:
+            continue
+        if word_wrap:
+            lines = _count_lines(segments, usable_width)
+        else:
+            full_width = sum(font.getlength(text) for text, font in segments) / 4.0 * 12700.0
+            lines = 1
+            if full_width > usable_width:  # no wrap: overflow is horizontal
+                horizontal_overflow = True
+                worst_line = worst_line or "".join(text for text, _ in segments)[:20]
+        # One rendered line counts its height once, using the tallest run.
+        needed_emu += max_line_height_emu * lines
+    if needed_emu > usable_height or horizontal_overflow:
         overflow_cm = _emu_cm(needed_emu - usable_height)
         hint = f"suggest.height=+{overflow_cm:.1f}cm" if overflow_cm >= 0.05 else "shrink font or trim text"
         report.add(
@@ -253,12 +400,21 @@ def _contrast_ratio(a: RGBColor, b: RGBColor) -> float:
 
 
 def _resolve_fonts() -> dict[str, str]:
-    fonts_dir = Path("C:/Windows/Fonts")
+    """Map font keys to font files across platforms.
+
+    Falls back to a sentinel for PIL's bundled font so overflow measurement
+    still works on hosts without any of the named font files.
+    """
     resolved: dict[str, str] = {}
-    for candidate in FONT_CANDIDATES:
-        target = fonts_dir / candidate
-        if target.is_file():
-            resolved[candidate] = str(target)
+    for fonts_dir in FONT_SEARCH_DIRS:
+        directory = Path(fonts_dir)
+        for candidate in FONT_CANDIDATES:
+            if candidate in resolved:
+                continue
+            target = directory / candidate
+            if target.is_file():
+                resolved[candidate] = str(target)
+    resolved[DEFAULT_FONT_KEY] = DEFAULT_FONT_KEY
     return resolved
 
 
@@ -268,11 +424,11 @@ def _pick_font(text: str, size_pt: float, fonts: dict[str, str]) -> str | None:
         for key in ("msyh.ttc", "msyh.ttf"):
             if key in fonts:
                 return fonts[key]
-        return None
-    for key in ("segoeui.ttf", "arial.ttf"):
+        return None  # The bundled font lacks CJK glyphs; do not guess.
+    for key in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"):
         if key in fonts:
             return fonts[key]
-    return next(iter(fonts.values()), None)
+    return fonts.get(DEFAULT_FONT_KEY)
 
 
 def _emu_cm(emu: float) -> float:
