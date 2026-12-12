@@ -291,7 +291,7 @@ def _comparison(c: DeckCompiler, slide, ir: Slide) -> None:
         items = block.get("items", [])
         color = COLOR_ACCENT if col == 0 else COLOR_ACCENT_2
         head = c._add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, left, Inches(BODY_TOP), Inches(5.6), Inches(0.62), fill=color, radius=0.16, layer="header")
-        c._fill_shape(head, items[0] if items else "", size=16, bold=True)
+        c._fill_shape(head, items[0] if items else "", size=16, color=COLOR_ON_ACCENT, bold=True)
         body = c._add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, left, Inches(BODY_TOP + 0.74), Inches(5.6), Inches(4.1), fill=COLOR_PANEL, radius=0.05, layer="content")
         c._fill_shape(body, "\n".join("✓  " + i for i in items[1:]), size=14.5, align=PP_ALIGN.LEFT)
 

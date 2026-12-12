@@ -97,10 +97,34 @@ def test_all_example_slides_compile(tmp_path: Path) -> None:
     out = compile_deck(envelope, tmp_path / "layouts.pptx")
     reopened = Presentation(str(out))
     assert len(reopened.slides) == len(LAYOUTS)
-    columns = reopened.slides[sorted(LAYOUTS).index("two_columns")]
-    heading = next(shape for shape in columns.shapes if shape.has_text_frame and shape.text == "two_columns item 0")
-    assert str(heading.fill.fore_color.rgb) == "57D4F3"
-    assert str(heading.text_frame.paragraphs[0].runs[0].font.color.rgb) == "102544"
+
+
+@pytest.mark.parametrize("layout", ["two_columns", "comparison"])
+def test_column_heading_and_body_contrast(tmp_path: Path, layout: str) -> None:
+    slide = Slide(
+        semantic_layout=layout,
+        content_blocks=tuple(
+            {"type": "bullets", "items": [label, "Detail"]} for label in ("Left", "Right")
+        ),
+    )
+    deck = DeckEnvelope(
+        schema_version="office-ir/1.0",
+        kind="presentation",
+        document_id="draft:contrast",
+        metadata=Metadata(title="Contrast"),
+        document=PresentationIr(slides=(slide,)),
+    )
+    reopened = Presentation(str(compile_deck(deck, tmp_path / "contrast.pptx")))
+    shapes = [shape for shape in reopened.slides[0].shapes if shape.has_text_frame]
+    for label, fill in (("Left", "57D4F3"), ("Right", "59DDB1")):
+        heading = next(shape for shape in shapes if shape.text == label)
+        assert str(heading.fill.fore_color.rgb) == fill
+        assert str(heading.text_frame.paragraphs[0].runs[0].font.color.rgb) == "102544"
+    bodies = [shape for shape in shapes if shape.text.endswith("Detail")]
+    assert len(bodies) == 2
+    for body in bodies:
+        assert str(body.fill.fore_color.rgb) == "142338"
+        assert str(body.text_frame.paragraphs[0].runs[0].font.color.rgb) == "F1F7FC"
 
 
 def test_image_left_text_right_places_real_image(tmp_path: Path) -> None:
