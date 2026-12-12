@@ -35,6 +35,44 @@ This block is generated from the catalog entry in
 Re-run the generator after changing the catalog.
 <!-- dcc-mcp-coverage-pointer:end -->
 
+## Install and enable
+
+Install or update the official `dccmcp` CLI first. It is the standard control
+plane for DCC-MCP adapters and skills; `dcc-mcp-cli` remains the compatibility
+name for existing automation. Do not use a hand-written gateway configuration
+as the primary installation path.
+
+Linux and macOS:
+
+```bash
+curl -fL https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.sh -o install-cli.sh
+cat install-cli.sh
+sh ./install-cli.sh
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.ps1 -OutFile .\install-cli.ps1
+Get-Content -Raw .\install-cli.ps1
+& .\install-cli.ps1
+```
+
+Install the adapter wheel, start its standalone service, and verify that the
+CLI discovers the PowerPoint skills:
+
+```powershell
+python -m pip install dcc-mcp-powerpoint
+dcc-mcp-powerpoint serve
+dccmcp doctor
+dccmcp wait-ready --dcc-type powerpoint
+dccmcp search --dcc-type powerpoint --query "generate a PowerPoint deck"
+```
+
+Use `dcc-mcp-cli` only when maintaining an existing script. See the
+[installation guide](install.md) for the Windows host requirement, the
+standalone bundle checksum flow and source checkout setup.
+
 ## Design (two-layer sidecar)
 
 ```text
