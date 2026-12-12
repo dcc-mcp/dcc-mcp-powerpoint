@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.8](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.7...v0.2.8) (2026-12-12)
+
+
+### Features
+
+* refresh DCC Buddy branding for PowerPoint ([0bb6b7d](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/0bb6b7d7452fde39d342533bbece3abb31a1dca0))
+* refresh DCC Buddy branding for PowerPoint ([ed4f56e](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/ed4f56ebcbf2d68ad54d3d70eb2d6aba7381b6d0))
+
+
+### Documentation
+
+* regenerate the DCC Buddy host matrix pointer ([8f2e8b6](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/8f2e8b69505627c89a4e86a642d03e2ec0b377d4))
+* use pinned PowerPoint illustrations in both readmes ([dd858fd](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/dd858fd3be7b6c965d898dc2281968fe98189efb))
+
 ## [0.2.7](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.6...v0.2.7) (2026-12-12)
 
 

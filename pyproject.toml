@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dcc-mcp-powerpoint"
-version = "0.2.7"
+version = "0.2.8"
 description = "DCC Buddy for PowerPoint — Deck generation, slide composition and review workflows over dcc-mcp-office"
 authors = [{ name = "Long Hao", email = "hal.long@outlook.com" }]
 readme = "README.md"
