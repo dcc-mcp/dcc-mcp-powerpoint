@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.7](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.6...v0.2.7) (2026-12-12)
+
+
+### Features
+
+* align presentation assets with studio colors ([4a049ce](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/4a049cef01a5e3058142a425969ee358a113a6a9))
+* align presentation assets with studio colors ([5cf2cfd](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/5cf2cfdb3659687aaa8514128eb28a69f5b3e220))
+
+
+### Bug Fixes
+
+* preserve comparison heading contrast ([08353e0](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/08353e04ff818170950eeeb492ce38c5588a78cf))
+
 ## [0.2.6](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.5...v0.2.6) (2026-12-10)
 
 
