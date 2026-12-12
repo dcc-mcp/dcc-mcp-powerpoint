@@ -1,10 +1,10 @@
 # DCC Buddy for PowerPoint
 
 <picture>
-  <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-powerpoint-icon-dark.svg" width="32" height="32">
-  <source media="(max-width: 540px)" srcset="docs/assets/dcc-buddy-powerpoint-icon.svg" width="32" height="32">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-powerpoint-dark.svg">
-  <img src="docs/assets/dcc-buddy-powerpoint.svg" alt="DCC Buddy for PowerPoint" width="600">
+  <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/icon-dark.svg" width="32" height="32">
+  <source media="(max-width: 540px)" srcset="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/icon-light.svg" width="32" height="32">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/lockup-dark.svg">
+  <img src="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/lockup-light.svg" alt="DCC Buddy for PowerPoint" width="600">
 </picture>
 
 DCC-MCP 生态的 PowerPoint 适配器 —— 作为
