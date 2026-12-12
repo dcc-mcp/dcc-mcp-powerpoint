@@ -33,15 +33,16 @@ from .layers import tag_shape
 SLIDE_WIDTH = Inches(13.333)
 SLIDE_HEIGHT = Inches(7.5)
 
-# Brand palette (default theme until brand:// templates land in the registry).
-COLOR_BG = RGBColor(0x0F, 0x14, 0x1E)
-COLOR_BG_SOFT = RGBColor(0x17, 0x1F, 0x2E)
-COLOR_PANEL = RGBColor(0x1E, 0x2A, 0x3D)
-COLOR_ACCENT = RGBColor(0x4D, 0x9D, 0xE0)
-COLOR_ACCENT_2 = RGBColor(0x7F, 0xC8, 0xA9)
-COLOR_TEXT = RGBColor(0xE8, 0xEC, 0xF2)
-COLOR_MUTED = RGBColor(0x9A, 0xA7, 0xBC)
-COLOR_GHOST = RGBColor(0x22, 0x30, 0x47)
+# Studio dark theme. Use onAction ink on the filled column headings.
+COLOR_BG = RGBColor.from_string("0D1728")
+COLOR_BG_SOFT = RGBColor.from_string("20344D")
+COLOR_PANEL = RGBColor.from_string("142338")
+COLOR_ACCENT = RGBColor.from_string("57D4F3")
+COLOR_ACCENT_2 = RGBColor.from_string("59DDB1")
+COLOR_TEXT = RGBColor.from_string("F1F7FC")
+COLOR_MUTED = RGBColor.from_string("B2C4D9")
+COLOR_GHOST = RGBColor.from_string("314962")
+COLOR_ON_ACCENT = RGBColor.from_string("102544")
 
 FONT_LATIN = "Segoe UI"
 FONT_CJK = "Microsoft YaHei"
@@ -276,7 +277,7 @@ def _two_columns(c: DeckCompiler, slide, ir: Slide) -> None:
         items = block.get("items", [])
         header_text = items[0] if items else ""
         head = c._add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, left, Inches(BODY_TOP), Inches(5.6), Inches(0.62), fill=COLOR_ACCENT if col == 0 else COLOR_ACCENT_2, radius=0.16, layer="header")
-        c._fill_shape(head, header_text, size=16, bold=True, align=PP_ALIGN.LEFT)
+        c._fill_shape(head, header_text, size=16, color=COLOR_ON_ACCENT, bold=True, align=PP_ALIGN.LEFT)
         body = c._add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, left, Inches(BODY_TOP + 0.74), Inches(5.6), Inches(4.1), fill=COLOR_PANEL, radius=0.05, layer="content")
         c._fill_shape(body, "\n".join("●  " + i for i in items[1:]), size=14.5, align=PP_ALIGN.LEFT)
 
