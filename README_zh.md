@@ -1,13 +1,19 @@
-# dcc-mcp-PowerPoint
+# DCC Buddy for PowerPoint
+
+<picture>
+  <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/icon-dark.svg" width="32" height="32">
+  <source media="(max-width: 540px)" srcset="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/icon-light.svg" width="32" height="32">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/lockup-dark.svg">
+  <img src="https://raw.githubusercontent.com/dcc-mcp/artwork/93d5f7b55ddb6877c1e3857d3e64252e6b17d667/studio/adapters/powerpoint/lockup-light.svg" alt="DCC Buddy for PowerPoint" width="600">
+</picture>
 
 DCC-MCP 生态的 PowerPoint 适配器 —— 作为
 [dcc-mcp-office](https://github.com/dcc-mcp/dcc-mcp-office) 之上的
 **应用适配层**：从结构化内容生成 Deck、Slide 编排、DCC 渲染产物评审 Deck、
 批量转 PDF、批量替换文字、逐页预览与视觉校验。
 
-**状态：** M0 骨架。协议/IR 与 C# `office-host` 骨架在
-`dcc-mcp-office` 落地；M1（COM MVP）就绪后本仓库在其上实现 PowerPoint
-应用语义。
+使用 `dcc-mcp-powerpoint` 生成和检查演示文稿，安装与验证步骤见[安装指南](install.md)。
+Open XML 编译无需启动 PowerPoint，桌面渲染需要 Windows 和本机 PowerPoint。
 
 ## 设计（两层 Sidecar）
 

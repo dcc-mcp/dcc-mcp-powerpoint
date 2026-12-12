@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "source": "dcc-mcp/artwork",
+  "revision": "93d5f7b55ddb6877c1e3857d3e64252e6b17d667",
+  "parent": "0.2.0-rc.1",
+  "host": "powerpoint",
+  "product": "DCC Buddy for PowerPoint",
+  "manifest": "studio/adapters/manifest.json",
+  "manifestSha256": "29e3a18cd433cdf2c53e8a2fc39cbd134d61b2cbda1989c59490e35a804f4e74",
+  "status": "candidate",
+  "signoff": "pending",
+  "usage": {
+    "readmes": [
+      "README.md",
+      "README_zh.md"
+    ],
+    "installation": "install.md",
+    "wheel": "dcc_mcp_powerpoint/artwork",
+    "colors": "unchanged",
+    "minimumWidth": {
+      "lockup": 480,
+      "icon": 16
+    }
+  },
+  "files": [
+    {
+      "source": "studio/adapters/powerpoint/lockup-light.svg",
+      "path": "docs/assets/dcc-buddy-powerpoint.svg",
+      "sha256": "9fafdb45eb39ceda583cef4761b2845f797a0536256262ab9591a4e0e04c262b"
+    },
+    {
+      "source": "studio/adapters/powerpoint/lockup-dark.svg",
+      "path": "docs/assets/dcc-buddy-powerpoint-dark.svg",
+      "sha256": "9d9dca17178f1c13ad2b6d0739154798e123975aba7b84d4d028e22ecdd11590"
+    },
+    {
+      "source": "studio/adapters/powerpoint/icon-light.svg",
+      "path": "docs/assets/dcc-buddy-powerpoint-icon.svg",
+      "sha256": "e8a6cdaa9db44ff525384698487c0ebbfebbfabb0000149d26a9df27814147f7"
+    },
+    {
+      "source": "studio/adapters/powerpoint/icon-dark.svg",
+      "path": "docs/assets/dcc-buddy-powerpoint-icon-dark.svg",
+      "sha256": "45d38e93f12964dfff7e622111725172dfcf5d1a2fef069a16f39c315706220d"
+    }
+  ]
+}
