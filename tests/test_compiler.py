@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
+from dcc_mcp_powerpoint.brand import LOGO_LIGHT, resolve_logo
 from dcc_mcp_powerpoint.compiler import LAYOUTS, compile_deck
 from dcc_mcp_powerpoint.deck_ir import (
     DeckEnvelope,
@@ -41,6 +43,25 @@ def test_compile_example_deck(tmp_path: Path) -> None:
     # Title cover carries the packaged master logo (brand://dcc-mcp/*).
     pictures = [s for s in first.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]
     assert len(pictures) == 1
+    assert pictures[0].image.blob == LOGO_LIGHT.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("dark_background", "digest"),
+    [
+        (True, "afbc488f1710e8f2b68830ede2fa5bffa263ed5a0f8ff47ae47dd17fd344de43"),
+        (False, "ddf673a1f2bfb0a7c9969f18d73b0a06675ea2e7135ecc845e7c8dadb0b959b5"),
+    ],
+)
+def test_studio_master_registration(dark_background: bool, digest: str) -> None:
+    from PIL import Image
+
+    logo = resolve_logo("brand://dcc-mcp/default", dark_background=dark_background)
+    assert logo is not None
+    assert sha256(logo.read_bytes()).hexdigest() == digest
+    with Image.open(logo) as image:
+        assert image.size == (900, 400)
+        assert image.mode == "RGBA"
 
 
 def test_compile_rejects_unknown_layout(tmp_path: Path) -> None:
@@ -76,6 +97,34 @@ def test_all_example_slides_compile(tmp_path: Path) -> None:
     out = compile_deck(envelope, tmp_path / "layouts.pptx")
     reopened = Presentation(str(out))
     assert len(reopened.slides) == len(LAYOUTS)
+
+
+@pytest.mark.parametrize("layout", ["two_columns", "comparison"])
+def test_column_heading_and_body_contrast(tmp_path: Path, layout: str) -> None:
+    slide = Slide(
+        semantic_layout=layout,
+        content_blocks=tuple(
+            {"type": "bullets", "items": [label, "Detail"]} for label in ("Left", "Right")
+        ),
+    )
+    deck = DeckEnvelope(
+        schema_version="office-ir/1.0",
+        kind="presentation",
+        document_id="draft:contrast",
+        metadata=Metadata(title="Contrast"),
+        document=PresentationIr(slides=(slide,)),
+    )
+    reopened = Presentation(str(compile_deck(deck, tmp_path / "contrast.pptx")))
+    shapes = [shape for shape in reopened.slides[0].shapes if shape.has_text_frame]
+    for label, fill in (("Left", "57D4F3"), ("Right", "59DDB1")):
+        heading = next(shape for shape in shapes if shape.text == label)
+        assert str(heading.fill.fore_color.rgb) == fill
+        assert str(heading.text_frame.paragraphs[0].runs[0].font.color.rgb) == "102544"
+    bodies = [shape for shape in shapes if shape.text.endswith("Detail")]
+    assert len(bodies) == 2
+    for body in bodies:
+        assert str(body.fill.fore_color.rgb) == "142338"
+        assert str(body.text_frame.paragraphs[0].runs[0].font.color.rgb) == "F1F7FC"
 
 
 def test_image_left_text_right_places_real_image(tmp_path: Path) -> None:
