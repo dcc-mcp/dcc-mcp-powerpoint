@@ -1,4 +1,11 @@
-# dcc-mcp-PowerPoint
+# DCC Buddy for PowerPoint
+
+<picture>
+  <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-powerpoint-icon-dark.svg" width="32" height="32">
+  <source media="(max-width: 540px)" srcset="docs/assets/dcc-buddy-powerpoint-icon.svg" width="32" height="32">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-powerpoint-dark.svg">
+  <img src="docs/assets/dcc-buddy-powerpoint.svg" alt="DCC Buddy for PowerPoint" width="600">
+</picture>
 
 PowerPoint adapter for the DCC-MCP ecosystem — the **application layer** over
 [dcc-mcp-office](https://github.com/dcc-mcp/dcc-mcp-office): deck generation

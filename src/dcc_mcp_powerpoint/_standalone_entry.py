@@ -86,7 +86,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         _run_skill_script(resolved_argv)
         return
 
-    parser = argparse.ArgumentParser(prog="dcc-mcp-powerpoint", description="Standalone PowerPoint adapter (bundled dcc-office-host)")
+    parser = argparse.ArgumentParser(
+        prog="dcc-mcp-powerpoint",
+        description="DCC Buddy for PowerPoint — deck authoring and review over dcc-mcp-office.",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     c = sub.add_parser("compile", help="Deck IR JSON -> PPTX via the bundled host")
     c.add_argument("--input", required=True)

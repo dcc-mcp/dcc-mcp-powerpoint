@@ -1,4 +1,12 @@
-# Install the PowerPoint adapter
+# Install DCC Buddy for PowerPoint
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-powerpoint-icon-dark.svg">
+    <img src="docs/assets/dcc-buddy-powerpoint-icon.svg" width="32" height="32" alt="" align="middle">
+  </picture>
+  <code>dcc-mcp-powerpoint</code>
+</p>
 
 The adapter is an out-of-process PowerPoint service. It does not install an
 Office add-in and it never attaches to a user-owned PowerPoint process. The
