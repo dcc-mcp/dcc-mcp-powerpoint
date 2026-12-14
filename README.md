@@ -65,12 +65,25 @@ Get-Content -Raw .\install-cli.ps1
 & .\install-cli.ps1
 ```
 
-Install the adapter wheel, start its standalone service, and verify that the
-CLI discovers the PowerPoint skills:
+Install the adapter wheel with its `sidecar` extra. The extra provides the
+official `dcc-mcp-server` binary that the launcher needs; without it,
+`dcc-mcp-powerpoint serve` cannot find a server. Alternatively, install
+`dcc-mcp-server` yourself and set `DCC_MCP_SERVER` to its absolute path:
 
 ```powershell
-python -m pip install dcc-mcp-powerpoint
+python -m pip install "dcc-mcp-powerpoint[sidecar]"
+```
+
+In one terminal, start the standalone service and leave it running. This
+command is blocking and does not return until the service stops:
+
+```powershell
 dcc-mcp-powerpoint serve
+```
+
+In a second terminal, verify that the CLI discovers the PowerPoint skills:
+
+```powershell
 dccmcp doctor
 dccmcp wait-ready --dcc-type powerpoint
 dccmcp search --dcc-type powerpoint --query "generate a PowerPoint deck"
