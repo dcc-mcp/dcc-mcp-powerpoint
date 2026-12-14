@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.9](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.8...v0.2.9) (2026-12-14)
+
+
+### Documentation
+
+* document authoring and host requirements for the pip route ([d349cd3](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/d349cd3653942649ca436730a72d07afd175e2e5))
+* make the documented install path runnable in order ([76917d5](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/76917d565425ceff341fd711122d565c3934ecdc))
+* standardize CLI setup and raise runtime floors ([9305f5d](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/9305f5db733bc4f5af867f00a20f1a93cdee2d35))
+* standardize CLI setup and raise runtime floors ([7091aef](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/7091aef5709e17bf969fdb070b308755247b7649))
+
 ## [0.2.8](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.7...v0.2.8) (2026-12-12)
 
 
