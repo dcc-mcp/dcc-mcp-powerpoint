@@ -19,12 +19,12 @@ heartbeats; this package owns PowerPoint skill packs and launches the shared
 - Windows 10/11 with an interactive user session.
 - Desktop Microsoft PowerPoint for COM render/export operations. Open XML
   compile and structural inspection do not require PowerPoint.
-- Current `dcc-mcp-cli` and `dcc-mcp-server` from the same DCC-MCP release.
+- Current `dccmcp` and `dcc-mcp-server` from the same DCC-MCP release.
 
 Confirm the runtime before installing the adapter:
 
 ```powershell
-dcc-mcp-cli doctor
+dccmcp doctor
 dcc-mcp-server --version
 ```
 
@@ -47,12 +47,12 @@ official server, which then publishes a `powerpoint` registry row:
 ```powershell
 Set-Location <workspace-root>
 <adapter-root>\dcc-mcp-powerpoint.exe serve
-dcc-mcp-cli wait-ready --dcc-type powerpoint
-dcc-mcp-cli list
+dccmcp wait-ready --dcc-type powerpoint
+dccmcp list
 ```
 
 Keep the adapter process running while tools are in use. Stop it with Ctrl+C
-or the guarded `dcc-mcp-cli stop-instance` workflow.
+or the guarded `dccmcp stop-instance` workflow.
 
 ## Source checkout
 
@@ -70,13 +70,13 @@ Registration is not proven by package installation. Verify the live route in
 order, copying the tool slug returned by `search` rather than constructing it:
 
 ```powershell
-dcc-mcp-cli doctor
-dcc-mcp-cli list
-dcc-mcp-cli wait-ready --dcc-type powerpoint
-dcc-mcp-cli search --dcc-type powerpoint --query "inspect presentation"
-dcc-mcp-cli describe <slug-from-search>
+dccmcp doctor
+dccmcp list
+dccmcp wait-ready --dcc-type powerpoint
+dccmcp search --dcc-type powerpoint --query "inspect presentation"
+dccmcp describe <slug-from-search>
 ```
 
 If `list` has no PowerPoint row, inspect the adapter process output and the log
-paths reported by `dcc-mcp-cli doctor`. Do not fall back to generic desktop
+paths reported by `dccmcp doctor`. Do not fall back to generic desktop
 automation.

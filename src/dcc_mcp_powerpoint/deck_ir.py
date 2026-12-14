@@ -39,7 +39,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, TypeAlias
+from typing import Any
 
 IR_VERSION: str = "office-ir/1.0"
 DOCUMENT_KIND: str = "presentation"
@@ -81,7 +81,7 @@ class ExportPolicy:
     slide_previews: bool = True
 
 
-ContentBlock: TypeAlias = dict[str, Any]
+ContentBlock = dict[str, Any]
 
 
 @dataclass(frozen=True)

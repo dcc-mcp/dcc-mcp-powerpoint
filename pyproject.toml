@@ -43,6 +43,14 @@ dev = [
 sidecar = [
     "dcc-mcp-server>=0.22.2",
 ]
+# Optional, opt-in authoring runtime: kept out of the base stdlib-only runtime.
+# Supplies the Open XML compiler deps (python-pptx/Pillow) used by the skill
+# scripts and pywin32 for desktop PDF/preview rendering.
+authoring = [
+    "python-pptx>=1.0",
+    "pillow>=10.0",
+    "pywin32>=306; sys_platform == 'win32'",
+]
 
 [project.urls]
 Homepage = "https://github.com/dcc-mcp/dcc-mcp-PowerPoint"

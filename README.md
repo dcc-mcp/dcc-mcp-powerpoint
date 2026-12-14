@@ -42,6 +42,80 @@ This block is generated from the catalog entry in
 Re-run the generator after changing the catalog.
 <!-- dcc-mcp-coverage-pointer:end -->
 
+## Install and enable
+
+Install or update the official `dccmcp` CLI first. It is the standard control
+plane for DCC-MCP adapters and skills; `dcc-mcp-cli` remains the compatibility
+name for existing automation. Do not use a hand-written gateway configuration
+as the primary installation path.
+
+Linux and macOS:
+
+```bash
+curl -fL https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.sh -o install-cli.sh
+cat install-cli.sh
+sh ./install-cli.sh
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.ps1 -OutFile .\install-cli.ps1
+Get-Content -Raw .\install-cli.ps1
+& .\install-cli.ps1
+```
+
+Install the adapter wheel with its `sidecar` extra. The extra provides the
+official `dcc-mcp-server` binary that the launcher needs; without it,
+`dcc-mcp-powerpoint serve` cannot find a server. Alternatively, install
+`dcc-mcp-server` yourself and set `DCC_MCP_SERVER` to its absolute path:
+
+```powershell
+python -m pip install "dcc-mcp-powerpoint[sidecar]"
+```
+
+In one terminal, start the standalone service and leave it running. This
+command is blocking and does not return until the service stops:
+
+```powershell
+dcc-mcp-powerpoint serve
+```
+
+In a second terminal, verify that the CLI discovers the PowerPoint skills:
+
+```powershell
+dccmcp doctor
+dccmcp wait-ready --dcc-type powerpoint
+dccmcp search --dcc-type powerpoint --query "generate a PowerPoint deck"
+```
+
+The `serve`, `doctor`, `wait-ready` and `search` commands above need only the
+`sidecar` extra. Deck authoring and rendering need more:
+
+- **Generate decks** (`powerpoint-deck / generate_deck`): install the optional
+  `authoring` extra, which supplies the Open XML compiler dependencies:
+
+  ```powershell
+  python -m pip install "dcc-mcp-powerpoint[sidecar,authoring]"
+  ```
+
+  These libraries stay out of the base stdlib-only runtime and are opt-in.
+- **Render PDF and slide previews** on Windows: the `authoring` extra also
+  installs `pywin32`; desktop Microsoft PowerPoint must be present for the
+  COM render step. Without it, compilation still succeeds and the render
+  step reports an explicit reason instead of producing fake artifacts.
+- **`compile` / `inspect` only**: these host-backed CLI subcommands need
+  `dcc-office-host` on `PATH` or `DCC_OFFICE_HOST` set to its absolute path.
+  The pip `[sidecar]` route does not bundle the host; the Windows standalone
+  bundle does. If you use the pip route, either install `dcc-office-host` or
+  use the standalone bundle for these two subcommands. None of `serve`,
+  `doctor`, `wait-ready`, `search` or skill-script deck generation depend on
+  the host.
+
+Use `dcc-mcp-cli` only when maintaining an existing script. See the
+[installation guide](install.md) for the Windows host requirement, the
+standalone bundle checksum flow and source checkout setup.
+
 ## Design (two-layer sidecar)
 
 ```text
