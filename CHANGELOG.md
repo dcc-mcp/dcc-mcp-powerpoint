@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.10](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.9...v0.2.10) (2026-12-26)
+
+
+### Documentation
+
+* refresh the generated DCC Buddy host matrix pointer ([#40](https://github.com/dcc-mcp/dcc-mcp-powerpoint/issues/40)) ([4c5fcb9](https://github.com/dcc-mcp/dcc-mcp-powerpoint/commit/4c5fcb9e537849c4be2058f74963606697aae318))
+
 ## [0.2.9](https://github.com/dcc-mcp/dcc-mcp-powerpoint/compare/v0.2.8...v0.2.9) (2026-12-14)
 
 
